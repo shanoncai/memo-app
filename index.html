@@ -1471,7 +1471,7 @@ function updatePhoneField(id,field,val){
     const v=phoneNum(val);
     if(field==='currentFee'){ p.currentFee=v; p.balance=v; p.lastDeductYM=ymKey(); }
     else if(field==='monthlyPlan'){ p.monthlyPlan=v; }
-    else { p.balance=v; }
+    else { p.balance=v; p.lastDeductYM=ymKey(); }
   } else { p[field]=val; }
   p.updatedAt=nowISO();
   if(save&&save.then)save().then(renderPhones).catch(()=>{}); else { save(); renderPhones(); }
