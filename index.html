@@ -1332,10 +1332,13 @@ const PHONE_NUM_FIELDS=['currentFee','monthlyPlan','balance'];
 function ymToMonths(ym){ const p=String(ym||'').split('-'); return (parseInt(p[0],10)||0)*12+((parseInt(p[1],10)||1)-1); }
 function ymDiff(fromYM,toYM){ return ymToMonths(toYM)-ymToMonths(fromYM); }
 function phoneNum(v){ const n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,'')); return isNaN(n)?0:n; }
+/* 话费填「无」：非空的非数字文本（含"无"字、横杠等）视为不计算 */
+function phoneFeeIsNone(v){ const s=String(v==null?'':v).trim(); return s!==''&&!/\d/.test(s); }
 /* 解锁进 App 时全局检查：每月1号扣一次套餐，跨几月补扣几月。返回是否有变更 */
 function ensurePhoneBalances(){
   let changed=false; const nowYM=ymKey();
   (state.phones||[]).forEach(p=>{
+    if(phoneFeeIsNone(p.currentFee))return; /* 话费填无：不计算、不扣费 */
     if(!p.lastDeductYM){ p.lastDeductYM=nowYM; changed=true; return; }
     const n=ymDiff(p.lastDeductYM,nowYM);
     if(n>0){ p.balance=phoneNum(p.balance)-phoneNum(p.monthlyPlan)*n; p.lastDeductYM=nowYM; p.updatedAt=nowISO(); changed=true; }
@@ -1441,9 +1444,9 @@ function renderPhones(){
     const filtering=Object.keys(phoneFilters).some(f=>phoneFilters[f]);
     empty.innerHTML=filtering?'<i class="fa-solid fa-filter"></i>没有符合筛选条件的记录':'<i class="fa-solid fa-mobile-screen-button"></i>还没有手机号记录，点右下角 + 添加';
   }
-  const fld=(p,field,val,cls)=>`<td class="${cls||''}"><input value="${esc(val==null?'':val)}" onchange="updatePhoneField('${p.id}','${field}',this.value)"${PHONE_NUM_FIELDS.includes(field)?' inputmode="decimal"':''}></td>`;
+  const fld=(p,field,val,cls)=>`<td class="${cls||''}"><input value="${esc(val==null?'':val)}" onchange="updatePhoneField('${p.id}','${field}',this.value)"${PHONE_NUM_FIELDS.includes(field)&&!(field==='currentFee')?' inputmode="decimal"':''}></td>`;
   body.innerHTML=list.map((p,idx)=>{
-    const low=phoneNum(p.balance)<10;
+    const low=!phoneFeeIsNone(p.currentFee)&&phoneNum(p.balance)<10;
     return `<tr>
       <td class="col-seq">${idx+1}</td>
       <td class="col-phone ${low?'low':''}"><input value="${esc(p.number||'')}" onchange="updatePhoneField('${p.id}','number',this.value)" inputmode="tel"></td>
@@ -1461,9 +1464,12 @@ function updatePhoneField(id,field,val){
     const dup=key?(state.phones||[]).find(x=>x.id!==id&&pd(x.number)===key):null;
     if(dup){ toast('手机号已存在：'+(dup.owner||dup.number)+'，请勿重复','error'); renderPhones(); return; }
   }
-  if(PHONE_NUM_FIELDS.includes(field)){
+  if(field==='currentFee'&&phoneFeeIsNone(val)){
+    /* 话费填无：不计算余额 */
+    p.currentFee=val.trim(); p.balance='无'; p.lastDeductYM=ymKey();
+  } else if(PHONE_NUM_FIELDS.includes(field)){
     const v=phoneNum(val);
-    if(field==='currentFee'){ p.currentFee=v; p.balance=v-phoneNum(p.monthlyPlan); p.lastDeductYM=ymKey(); }
+    if(field==='currentFee'){ p.currentFee=v; p.balance=v; p.lastDeductYM=ymKey(); }
     else if(field==='monthlyPlan'){ p.monthlyPlan=v; }
     else { p.balance=v; }
   } else { p[field]=val; }
@@ -1473,7 +1479,7 @@ function updatePhoneField(id,field,val){
 function openPhoneForm(){
   openModal(`<h3><i class="fa-solid fa-mobile-screen-button"></i> 新增手机号</h3>
     <div class="form-row"><div class="form-group"><label>手机号</label><input id="p-number" inputmode="tel" maxlength="20" placeholder="手机号"></div><div class="form-group"><label>户主</label><input id="p-owner" placeholder="户主姓名"></div></div>
-    <div class="form-row"><div class="form-group"><label>当前话费 (元)</label><input id="p-fee" inputmode="decimal" placeholder="如 100"></div><div class="form-group"><label>每月套餐 (元)</label><input id="p-plan" inputmode="decimal" placeholder="如 30"></div></div>
+    <div class="form-row"><div class="form-group"><label>当前话费 (元)</label><input id="p-fee" placeholder="金额，或填「无」不计算"></div><div class="form-group"><label>每月套餐 (元)</label><input id="p-plan" inputmode="decimal" placeholder="如 30"></div></div>
     <div class="form-row"><div class="form-group"><label>微信实名</label><input id="p-wechat" placeholder="微信"></div><div class="form-group"><label>运营商</label><input id="p-carrier" placeholder="如 中国移动"></div></div>
     <div class="form-row"><div class="form-group"><label>云闪付实名</label><input id="p-unionpay" placeholder="云闪付"></div><div class="form-group"><label>支付宝实名</label><input id="p-alipay" placeholder="支付宝"></div></div>
     <div class="form-group"><label>翼支付实名</label><input id="p-yipay" placeholder="翼支付"></div>
@@ -1489,8 +1495,8 @@ function savePhone(btn){
   const dup=key?(state.phones||[]).find(x=>pd(x.number)===key):null;
   if(dup){ toast('手机号已存在：'+(dup.owner||dup.number)+'，请勿重复录入','error'); return; }
   if(btn){ btn.disabled=true; btn.textContent='保存中…'; }
-  const fee=phoneNum(g('p-fee')), plan=phoneNum(g('p-plan'));
-  const rec={id:uid(),number,wechat:g('p-wechat'),carrier:g('p-carrier'),unionpay:g('p-unionpay'),alipay:g('p-alipay'),yipay:g('p-yipay'),currentFee:fee,monthlyPlan:plan,balance:fee-plan,lastDeductYM:ymKey(),owner:g('p-owner'),remark:g('p-remark'),createdAt:nowISO(),updatedAt:nowISO()};
+  const feeRaw=g('p-fee'), feeNone=phoneFeeIsNone(feeRaw), fee=feeNone?'无':phoneNum(feeRaw), plan=phoneNum(g('p-plan'));
+  const rec={id:uid(),number,wechat:g('p-wechat'),carrier:g('p-carrier'),unionpay:g('p-unionpay'),alipay:g('p-alipay'),yipay:g('p-yipay'),currentFee:fee,monthlyPlan:plan,balance:feeNone?'无':fee,lastDeductYM:ymKey(),owner:g('p-owner'),remark:g('p-remark'),createdAt:nowISO(),updatedAt:nowISO()};
   state.phones=state.phones||[]; state.phones.push(rec);
   if(save&&save.then)save().then(()=>{ renderAll(); closeModal(); toast('已保存','success'); }).catch(()=>{ if(btn){btn.disabled=false;btn.textContent='保存';} toast('保存失败','error'); });
   else { save(); renderAll(); closeModal(); toast('已保存','success'); }
@@ -1742,7 +1748,7 @@ function renderGlobalResults(q){
   state.memos.forEach(m=>{ if((m.content||'').toLowerCase().includes(q)||(m.tags||[]).some(t=>t.toLowerCase().includes(q))) res.push(['memo',`<i class="fa-solid fa-note-sticky"></i>`,'#54c2a0',firstLine(m.content)||'备忘',fmtTime(m.createdAt),`closeModal();gotoTab('memo');openMemoDetail('${m.id}')`]); });
   state.banks.forEach(b=>{ if((b.bankName||'').toLowerCase().includes(q)||(b.ownerName||'').toLowerCase().includes(q)||(b.cardNumber||'').toLowerCase().includes(q)||(b.remark||'').toLowerCase().includes(q)) res.push(['bank',`<i class="fa-solid fa-credit-card"></i>`,bankAccent(b.bankName),b.bankName||'银行卡',(b.ownerName||'')+' '+(b.cardNumber?formatCard(b.cardNumber):''),`closeModal();gotoTab('bank');openBankDetail('${b.id}')`]); });
   state.stocks.forEach(s=>{ if((s.title||'').toLowerCase().includes(q)||(s.content||'').toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q))) res.push(['stock',`<i class="fa-solid fa-chart-line"></i>`,'#8a6fe0',s.title||'(无标题)',fmtTime(s.createdAt),`closeModal();gotoTab('stock');openStockDetail('${s.id}')`]); });
-  (state.phones||[]).forEach(p=>{ if((p.number||'').includes(q)||(p.owner||'').toLowerCase().includes(q)||(p.wechat||'').toLowerCase().includes(q)||(p.carrier||'').toLowerCase().includes(q)||(p.alipay||'').toLowerCase().includes(q)||(p.remark||'').toLowerCase().includes(q)) res.push(['phone',`<i class="fa-solid fa-mobile-screen-button"></i>`,'var(--primary)',p.number||'手机号',(p.owner||'')+' · 余额'+phoneNum(p.balance),`closeModal();gotoTab('phone')`]); });
+  (state.phones||[]).forEach(p=>{ if((p.number||'').includes(q)||(p.owner||'').toLowerCase().includes(q)||(p.wechat||'').toLowerCase().includes(q)||(p.carrier||'').toLowerCase().includes(q)||(p.alipay||'').toLowerCase().includes(q)||(p.remark||'').toLowerCase().includes(q)) res.push(['phone',`<i class="fa-solid fa-mobile-screen-button"></i>`,'var(--primary)',p.number||'手机号',(p.owner||'')+' · '+(phoneFeeIsNone(p.currentFee)?'话费无':'余额'+phoneNum(p.balance)),`closeModal();gotoTab('phone')`]); });
   if(!res.length){ box.innerHTML='<div class="gs-empty">没有匹配「'+esc(q)+'」的内容</div>'; return; }
   box.innerHTML=res.map(r=>gsItem(r[1],r[2],r[3],r[4],r[5])).join('');
 }
