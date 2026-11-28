@@ -375,13 +375,16 @@ body{
 /* ============ 手机号表格 ============ */
 .phone-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .phone-toolbar .ph-hint{font-size:12px;color:var(--text-3)}
-.phone-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--shadow-sm)}
-.phone-table{border-collapse:separate;border-spacing:0;width:100%;min-width:760px;font-size:12.5px}
-.phone-table th,.phone-table td{padding:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
-.phone-table th:last-child,.phone-table td:last-child{border-right:none}
-.phone-table thead th{position:sticky;top:0;z-index:3;background:var(--surface-2);color:var(--text-2);font-weight:700;padding:8px 5px;text-align:center;font-size:12px}
-.phone-table tbody tr:last-child td{border-bottom:none}
-.phone-table td{padding:0}
+.phone-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;margin:0 -14px}
+.phone-table{border-collapse:collapse;border-spacing:0;width:100%;min-width:760px;font-size:12.5px;table-layout:fixed}
+.phone-table th,.phone-table td{padding:0;border:1px solid var(--line);white-space:nowrap}
+.phone-table thead th{position:sticky;top:0;z-index:3;background:var(--surface-2);color:var(--text-2);font-weight:700;padding:7px 3px;text-align:center;font-size:12px}
+.phone-table thead th input{width:100%;min-width:52px;border:none;outline:none;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:center;padding:0;font-size:12px}
+.phone-table thead th input:focus{background:var(--primary-soft);border-radius:4px}
+.phone-col-resize{position:absolute;right:0;top:0;width:9px;height:100%;cursor:col-resize;z-index:6;touch-action:none;display:flex;align-items:center;justify-content:center}
+.phone-col-resize::after{content:'';width:3px;height:22px;border-radius:2px;background:var(--line-strong);opacity:.55;transition:opacity .15s,background .15s}
+.phone-col-resize:hover::after,.phone-col-resize.dragging::after{opacity:1;background:var(--primary)}
+.phone-table tbody tr:last-child td{border-bottom:1px solid var(--line)}
 .phone-table td input{width:100%;min-width:56px;border:none;outline:none;background:transparent;color:var(--text);font-size:12.5px;font-family:inherit;text-align:center;padding:8px 4px;transition:background .18s var(--ease)}
 .phone-table td input:hover{background:var(--primary-softer)}
 .phone-table td input:focus{background:var(--surface-2);box-shadow:inset 0 0 0 2px var(--primary)}
@@ -710,11 +713,9 @@ body{
           <button class="btn btn-primary btn-sm" onclick="openPhoneForm()"><i class="fa-solid fa-plus"></i> 新增手机号</button>
         </div>
         <div class="phone-table-wrap">
-          <table class="phone-table">
-            <thead><tr>
-              <th class="col-phone">手机号</th><th>微信</th><th>云闪付</th><th>支付宝</th><th>翼支付</th>
-              <th>当前话费</th><th>每月套餐</th><th>当月余额</th><th>户主</th><th>备注</th>
-            </tr></thead>
+          <table class="phone-table" id="phoneTable">
+            <colgroup id="phoneColGroup"></colgroup>
+            <thead><tr id="phoneHeadRow"></tr></thead>
             <tbody id="phoneTableBody"></tbody>
           </table>
         </div>
@@ -746,7 +747,7 @@ body{
 const DB_NAME='memo_vault_db', STORE='vault', VAULT_KEY='vault';
 let cryptoKey=null, vaultSalt=null, vaultPinLen=0;
 const DEFAULT_CHECKIN_DEFS=[{id:'eye',title:'眼部放松',icon:'💧',url:'https://v.douyin.com/0A3nxFCY0EQ/'},{id:'shake',title:'摇垮跟练',icon:'💃',url:'https://v.douyin.com/8DooryoLjrs/'},{id:'bdj',title:'八段锦跟练',icon:'🧘',url:'https://v.douyin.com/8vx_0r61WVE/'},{id:'gufa',title:'古法健身',icon:'🌿',url:'https://v.douyin.com/x4wps8yl_so/'}];
-function normalizeState(d){ d=d||{}; const banks=Array.isArray(d.banks)?d.banks:[]; let bankHistory=Array.isArray(d.bankHistory)?d.bankHistory:[]; if(!bankHistory.length){ const s=new Set(banks.map(b=>b.bankName).filter(Boolean)); bankHistory=[...s]; } let ownerHistory=Array.isArray(d.ownerHistory)?d.ownerHistory:[]; if(!ownerHistory.length){ const s2=new Set(banks.map(b=>b.ownerName).filter(Boolean)); ownerHistory=[...s2]; } return { memos:Array.isArray(d.memos)?d.memos:[], banks, stocks:Array.isArray(d.stocks)?d.stocks:[], todos:Array.isArray(d.todos)?d.todos:[], phones:Array.isArray(d.phones)?d.phones:[], trash:Array.isArray(d.trash)?d.trash:[], bankHistory, ownerHistory, checkinDefs:Array.isArray(d.checkinDefs)?d.checkinDefs:DEFAULT_CHECKIN_DEFS, checkinState:(d.checkinState&&typeof d.checkinState==='object')?d.checkinState:{date:'',done:{}} }; }
+function normalizeState(d){ d=d||{}; const banks=Array.isArray(d.banks)?d.banks:[]; let bankHistory=Array.isArray(d.bankHistory)?d.bankHistory:[]; if(!bankHistory.length){ const s=new Set(banks.map(b=>b.bankName).filter(Boolean)); bankHistory=[...s]; } let ownerHistory=Array.isArray(d.ownerHistory)?d.ownerHistory:[]; if(!ownerHistory.length){ const s2=new Set(banks.map(b=>b.ownerName).filter(Boolean)); ownerHistory=[...s2]; } return { memos:Array.isArray(d.memos)?d.memos:[], banks, stocks:Array.isArray(d.stocks)?d.stocks:[], todos:Array.isArray(d.todos)?d.todos:[], phones:Array.isArray(d.phones)?d.phones:[], phoneHeaders:Array.isArray(d.phoneHeaders)&&d.phoneHeaders.length===10?d.phoneHeaders:['手机号','微信','云闪付','支付宝','翼支付','当前话费','每月套餐','当月余额','户主','备注'], phoneColWidths:Array.isArray(d.phoneColWidths)&&d.phoneColWidths.length===10?d.phoneColWidths:[120,90,80,80,80,84,84,84,80,110], trash:Array.isArray(d.trash)?d.trash:[], bankHistory, ownerHistory, checkinDefs:Array.isArray(d.checkinDefs)?d.checkinDefs:DEFAULT_CHECKIN_DEFS, checkinState:(d.checkinState&&typeof d.checkinState==='object')?d.checkinState:{date:'',done:{}} }; }
 let state=normalizeState();
 let currentTab='todo', bankFilter='all', ownerFilter='all', stockFilterTags=[], memoFilterTags=[], searchQuery='';
 let revealedCVV=new Set();
@@ -785,7 +786,7 @@ async function idbPut(key,val){ const db=await openDB(); return new Promise((res
 async function idbDel(key){ const db=await openDB(); return new Promise((res,rej)=>{ const t=db.transaction(STORE,'readwrite'); t.objectStore(STORE).delete(key); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
 async function save(){ if(!cryptoKey)return; const rec=await encryptObj(state,cryptoKey); await idbPut(VAULT_KEY,{salt:b64enc(vaultSalt),pinLen:vaultPinLen,...rec}); autoBackup(); }
 function autoBackup(){ try{ const strip=o=>{ const c=JSON.parse(JSON.stringify(o)); (c.memos||[]).forEach(m=>{delete m.images;}); (c.stocks||[]).forEach(s=>{delete s.images;}); return c; }; const snap={savedAt:nowISO(),data:strip(state)}; localStorage.setItem('memo_auto_backup',JSON.stringify(snap)); }catch(e){} }
-function restoreAutoBackup(){ const raw=localStorage.getItem('memo_auto_backup'); if(!raw){toast('没有可用的自动备份','error');return;} let snap; try{snap=JSON.parse(raw);}catch(e){toast('备份文件损坏','error');return;} confirmDialog('恢复自动备份','将用本地自动备份（'+fmtTime(snap.savedAt)+'，仅文字、不含图片）覆盖当前数据。').then(ok=>{ if(!ok)return; const d=snap.data||{}; if(Array.isArray(d.memos))state.memos=d.memos; if(Array.isArray(d.banks))state.banks=d.banks; if(Array.isArray(d.stocks))state.stocks=d.stocks; if(Array.isArray(d.todos))state.todos=d.todos; if(Array.isArray(d.phones))state.phones=d.phones; save();renderAll();closeModal();toast('已恢复自动备份','success'); }); }
+function restoreAutoBackup(){ const raw=localStorage.getItem('memo_auto_backup'); if(!raw){toast('没有可用的自动备份','error');return;} let snap; try{snap=JSON.parse(raw);}catch(e){toast('备份文件损坏','error');return;} confirmDialog('恢复自动备份','将用本地自动备份（'+fmtTime(snap.savedAt)+'，仅文字、不含图片）覆盖当前数据。').then(ok=>{ if(!ok)return; const d=snap.data||{}; if(Array.isArray(d.memos))state.memos=d.memos; if(Array.isArray(d.banks))state.banks=d.banks; if(Array.isArray(d.stocks))state.stocks=d.stocks; if(Array.isArray(d.todos))state.todos=d.todos; if(Array.isArray(d.phones))state.phones=d.phones; if(Array.isArray(d.phoneHeaders))state.phoneHeaders=d.phoneHeaders; if(Array.isArray(d.phoneColWidths))state.phoneColWidths=d.phoneColWidths; save();renderAll();closeModal();toast('已恢复自动备份','success'); }); }
 
 /* 密码锁 */
 const PIN_MIN=4, PIN_MAX=12;
@@ -1339,9 +1340,65 @@ function ensurePhoneBalances(){
   });
   return changed;
 }
+const PHONE_KEYS=['number','wechat','unionpay','alipay','yipay','currentFee','monthlyPlan','balance','owner','remark'];
+const PHONE_DEF_WIDTHS=[120,90,80,80,80,84,84,84,80,110];
+function renderPhoneHead(){
+  const head=$('phoneHeadRow'); if(!head)return;
+  const hs=state.phoneHeaders||[], ws=state.phoneColWidths||PHONE_DEF_WIDTHS;
+  head.innerHTML=PHONE_KEYS.map((k,i)=>`<th class="${i===0?'col-phone':''}"><input value="${esc(hs[i]||'')}" onchange="updatePhoneHeader(${i},this.value)" aria-label="表头${i+1}"><span class="phone-col-resize" data-i="${i}" onmousedown="startPhoneResize(event,${i})" ontouchstart="startPhoneResize(event,${i})"></span></th>`).join('');
+  const cg=$('phoneColGroup'); if(cg)cg.innerHTML=ws.map(w=>`<col style="width:${Math.max(48,Number(w)||80)}px">`).join('');
+  syncPhoneTableWidth();
+}
+function syncPhoneTableWidth(){
+  const t=$('phoneTable'), cg=$('phoneColGroup'); if(!t||!cg)return;
+  let sum=0; cg.querySelectorAll('col').forEach(c=>{ sum+=parseFloat(c.style.width)||80; });
+  t.style.width=sum+'px';
+}
+let _phoneResize=null;
+function startPhoneResize(e,i){
+  e.preventDefault(); e.stopPropagation();
+  if(!Array.isArray(state.phoneColWidths)||state.phoneColWidths.length!==10)state.phoneColWidths=PHONE_DEF_WIDTHS.slice();
+  const startX=e.touches?e.touches[0].clientX:e.clientX;
+  const startW=Number(state.phoneColWidths[i])||80;
+  const handle=e.currentTarget; if(handle)handle.classList.add('dragging');
+  _phoneResize={i,startX,startW,handle,newW:startW};
+  document.addEventListener('mousemove',onPhoneResizeMove);
+  document.addEventListener('mouseup',endPhoneResize);
+  document.addEventListener('touchmove',onPhoneResizeMove,{passive:false});
+  document.addEventListener('touchend',endPhoneResize);
+}
+function onPhoneResizeMove(e){
+  if(!_phoneResize)return;
+  if(e.cancelable)e.preventDefault();
+  const x=e.touches?e.touches[0].clientX:e.clientX;
+  const nw=Math.max(48,Math.round(_phoneResize.startW+(x-_phoneResize.startX)));
+  _phoneResize.newW=nw;
+  const cg=$('phoneColGroup'); if(cg&&cg.querySelectorAll('col')[_phoneResize.i])cg.querySelectorAll('col')[_phoneResize.i].style.width=nw+'px';
+  syncPhoneTableWidth();
+}
+function endPhoneResize(){
+  if(!_phoneResize)return;
+  state.phoneColWidths[_phoneResize.i]=_phoneResize.newW;
+  if(_phoneResize.handle)_phoneResize.handle.classList.remove('dragging');
+  document.removeEventListener('mousemove',onPhoneResizeMove);
+  document.removeEventListener('mouseup',endPhoneResize);
+  document.removeEventListener('touchmove',onPhoneResizeMove);
+  document.removeEventListener('touchend',endPhoneResize);
+  _phoneResize=null;
+  if(save&&save.then)save().catch(()=>{}); else save();
+}
+function updatePhoneHeader(i,val){
+  state.phoneHeaders=state.phoneHeaders||[];
+  state.phoneHeaders[i]=val;
+  if(save&&save.then)save().catch(()=>{}); else save();
+}
 function renderPhones(){
+  renderPhoneHead();
   const body=$('phoneTableBody'); if(!body)return;
-  const list=state.phones||[];
+  const list=(state.phones||[]).slice().sort((a,b)=>{
+    const ta=Date.parse(a.createdAt)||0, tb=Date.parse(b.createdAt)||0;
+    return ta-tb;
+  });
   const wrap=body.closest('.phone-table-wrap'), empty=$('phoneEmpty');
   if(wrap)wrap.style.display=list.length?'':'none';
   if(empty)empty.style.display=list.length?'none':'block';
@@ -1385,7 +1442,7 @@ function savePhone(btn){
   if(btn){ btn.disabled=true; btn.textContent='保存中…'; }
   const fee=phoneNum(g('p-fee')), plan=phoneNum(g('p-plan'));
   const rec={id:uid(),number,wechat:g('p-wechat'),unionpay:g('p-unionpay'),alipay:g('p-alipay'),yipay:g('p-yipay'),currentFee:fee,monthlyPlan:plan,balance:fee-plan,lastDeductYM:ymKey(),owner:g('p-owner'),remark:g('p-remark'),createdAt:nowISO(),updatedAt:nowISO()};
-  state.phones=state.phones||[]; state.phones.unshift(rec);
+  state.phones=state.phones||[]; state.phones.push(rec);
   if(save&&save.then)save().then(()=>{ renderAll(); closeModal(); toast('已保存','success'); }).catch(()=>{ if(btn){btn.disabled=false;btn.textContent='保存';} toast('保存失败','error'); });
   else { save(); renderAll(); closeModal(); toast('已保存','success'); }
 }
@@ -1666,7 +1723,7 @@ function exportData(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:
 function importData(){
   const f=$('importFile').files[0]; if(!f){toast('请先选择文件','error');return;}
   const reader=new FileReader(); reader.onload=()=>{
-    try{ const data=JSON.parse(reader.result); const merge=k=>{const m=new Map(state[k].map(x=>[x.id,x]));(data[k]||[]).forEach(x=>m.set(x.id,x));state[k]=[...m.values()];}; merge('memos');merge('banks');merge('stocks');merge('todos');merge('phones'); save();renderAll();closeModal();toast('导入完成','success'); }catch(e){toast('文件格式错误','error');}
+    try{ const data=JSON.parse(reader.result); const merge=k=>{const m=new Map(state[k].map(x=>[x.id,x]));(data[k]||[]).forEach(x=>m.set(x.id,x));state[k]=[...m.values()];}; merge('memos');merge('banks');merge('stocks');merge('todos');merge('phones'); if(Array.isArray(data.phoneHeaders)&&data.phoneHeaders.length===10)state.phoneHeaders=data.phoneHeaders; if(Array.isArray(data.phoneColWidths)&&data.phoneColWidths.length===10)state.phoneColWidths=data.phoneColWidths; save();renderAll();closeModal();toast('导入完成','success'); }catch(e){toast('文件格式错误','error');}
   }; reader.readAsText(f);
 }
 /* 系统通知（Notification API） */
