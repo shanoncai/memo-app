@@ -1352,8 +1352,7 @@ function renderPhoneHead(){
   const hs=state.phoneHeaders||[];
   head.innerHTML=PHONE_KEYS.map((k,i)=>{
     const cls=i===0?'col-seq':(i===1?'col-phone':'');
-    const inner=k==='__seq__'?esc(hs[i]||'序号'):`<input value="${esc(hs[i]||'')}" onchange="updatePhoneHeader(${i},this.value)" aria-label="表头${i+1}">`;
-    return `<th class="${cls}">${inner}</th>`;
+    return `<th class="${cls}">${esc(hs[i]||(k==='__seq__'?'序号':''))}</th>`;
   }).join('');
   applyPhoneWidths();
 }
@@ -1367,13 +1366,13 @@ function applyPhoneWidths(){
   const cg=$('phoneColGroup'), t=$('phoneTable'); if(!cg||!t)return;
   const hs=state.phoneHeaders||[], rows=state.phones||[];
   const ws=PHONE_KEYS.map((k,i)=>{
-    if(k==='__seq__')return 44;
+    if(k==='__seq__')return 36;
     let u=phoneTextUnits(hs[i]||'');
     rows.forEach(p=>{ u=Math.max(u,phoneTextUnits(p[k])); });
-    let w=Math.round(u*7.4)+16;
-    if(k==='number')w=Math.max(w,124);
-    else if(k==='remark')w=Math.min(Math.max(w,90),280);
-    else w=Math.max(w,66);
+    let w=Math.round(u*6.6)+10;
+    if(k==='number')w=Math.max(w,108);
+    else if(k==='remark')w=Math.min(Math.max(w,64),200);
+    else w=Math.max(w,46);
     return w;
   });
   cg.innerHTML=ws.map(w=>`<col style="width:${w}px">`).join('');
